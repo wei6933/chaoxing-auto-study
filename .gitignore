@@ -1,0 +1,7 @@
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+# deps / logs
+node_modules/
+*.log
