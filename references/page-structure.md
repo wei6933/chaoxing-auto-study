@@ -147,7 +147,7 @@ URL 特征：`/exam-ans/exam/test/reVersionTestStartNew`（单题）、`/exam-an
 - 答题卡：右侧 `ul li`，文本为纯数字题号；当前题含 `current`，已答/已保存含 `active`（当前题可能只有 `current`，切走后才补 `active`）；`i.asMk` 是标记小图标。
 - 按钮：单题模式 `a.completeBtn`（文本"整卷预览"）、"上一题/下一题"（`a.jb_btn`）；整卷预览页 `a.completeBtn`（文本"交卷"）、"返回"（`a.subBack`），保存按钮 `.saveButtonClass` 常为 `display:none`；交卷确认弹窗 `.popDiv`（"确认交卷？"），确定按钮 `.popBottom a.confirm`。
 - `start=N` 为 0-based 题号偏移（第 1 题 `start=0`）。答题卡跳转/下一题是**整页导航**，JS 上下文会销毁，必须外层循环 + `waitForTimeout`，不能在同一个 evaluate 内跨导航连续作答。
-- 自动保存：选择选项、切换题目即保存（如 `examAttachAutoSave=1`、`examTimedSaveThreshold=1`）；交卷必须有用户当次明确授权，默认只作答保存。
+- 自动保存：选择选项、切换题目即保存（如 `examAttachAutoSave=1`、`examTimedSaveThreshold=1`）；交卷按用户指令执行（用户要求提交即提交），用户只要求暂存时不提交。
 
 ## 9. 常见报错与恢复
 

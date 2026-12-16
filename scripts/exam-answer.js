@@ -24,7 +24,7 @@
  *   window.__cxExamNext() / __cxExamPrev()
  *   window.__cxExamOpenPreview()    单题模式 -> 整卷预览
  *   window.__cxExamSubmit()         点"交卷"，返回弹窗文本（不自动确认）
- *   window.__cxExamConfirmSubmit()  仅在用户明确授权后：点弹窗"确定"
+ *   window.__cxExamConfirmSubmit()  用户要求提交时：点弹窗"确定"
  *
  * 提交前完整性校验（整卷预览页）：
  *   window.__cxExamReadAll()        返回每题答案与空缺统计
@@ -298,7 +298,7 @@
     return r;
   };
 
-  // 仅在用户当次明确授权后调用：点确认弹窗"确定"
+  // 用户明确要求提交时调用：点确认弹窗"确定"（提交前先做空缺/未答检查）
   window.__cxExamConfirmSubmit = function () {
     const pop = document.querySelector('.popDiv, .dialog, .layui-layer');
     const text = pop ? (pop.innerText || '').replace(/\s+/g, ' ').trim() : '';
