@@ -2,6 +2,8 @@
 
 > 本文是 SKILL.md 第 5、6 节的展开。核心原则：**乱码用视觉读屏，不做字体解码；答案先核实再写入；只暂存不提交。**
 
+> **引擎区分（重要）**：本文的"iframe 内 `#answer<qid>` + `li` 选项 + 暂时保存按钮"适用于**章节测验/作业**（`/mooc-ans/api/work`）。若 URL 是 `/exam-ans/exam/test/reVersionTestStartNew`、`/exam-ans/mooc2/exam/preview` 等**考试/测验引擎**，题目在顶层文档、单选域 `answer<qid>`、多选域 `answers<qid>`、填空为 UEditor、选择/切题自动保存、右侧答题卡翻页，且切题是整页导航——流程不同，见 [exam-workflow.md](exam-workflow.md)。
+
 ## 目录
 
 1. 题目数据模型
@@ -11,6 +13,7 @@
 5. 校验与暂存
 6. 最终汇报模板
 7. 答案来源优先级
+8. 考试引擎（exam-ans）差异速查
 
 ## 1. 题目数据模型
 
@@ -139,3 +142,21 @@ ctx.font = '21px font-cxsecret, "Source Han Sans CN", "Microsoft YaHei", sans-se
 - 发展党员工作：《中国共产党发展党员工作细则》及最新修订版本（注意时效，以官方发布为准）。
 - 党的创新理论：二十大报告、最新全会文件、权威辅导读本。
 - 课程专属内容：优先以本课程 PPT/教材原文为准；外部资料与课件冲突时，以课件表述作答（考试通常按课件判分），并在汇报中提示差异。
+
+## 8. 考试引擎（exam-ans）差异速查
+
+章节测验（work）与考试引擎（exam）不要混用选择器：
+
+| 维度 | work（本文） | exam-ans（详见 exam-workflow.md） |
+|---|---|---|
+| 位置 | `iframe#iframe` → `/modules/work/` → `/mooc-ans/api/work` | 顶层文档 |
+| 题型 | 题干【单选/多选/判断】 | 隐藏域 `type<qid>`：0/1/2，兜底 `typeName<qid>` |
+| 单选答案域 | `#answer<qid>` | `input[name="answer<qid>"]` |
+| 多选答案域 | `#answer<qid>`（点击顺序拼接） | `input[name="answers<qid>"]`（复数，可能动态创建） |
+| 选项元素 | `li` + `aria-label`/`.num_option` | `.answerBg` + `span.num_option`（`saveSingleSelect`/`addChoice`），选中态 `check_answer` |
+| 填空 | 普通输入框（视版本） | UEditor：iframe `execCommand` + 同步 `textarea#answerEditor<qid>*` |
+| 保存 | "暂时保存"按钮 + reload 回读 | 选择/切题自动保存；答题卡 `active` 为已保存判据 |
+| 翻页 | 通常一页全显 | 单题模式 + 答题卡，切题整页导航（外层循环 + wait） |
+| 提交 | 默认禁止，授权后点提交 | 整卷预览"交卷"→ 确认弹窗"确定"，默认禁止 |
+
+考试引擎的多选同样是"重复点击取消"，但因为答案域是 `answers<qid>` 且可能延迟创建，优先按当前值做**差量同步**（缺啥点啥、多余点掉），而不是先全清再按序点。填空绝不能只写隐藏 textarea。

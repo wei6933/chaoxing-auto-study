@@ -1,7 +1,7 @@
 ---
 name: chaoxing-auto-study
 description: >-
-  超星学习通（chaoxing.com / mooc1.chaoxing.com）课程自动化学习助手。当用户要求"刷课/完成学习任务点/看完PPT/完成章节测验/章节测试/暂时保存/暂存答案/继续学习通课程"，或提到学习通、超星、泛雅、入党培训、网课章节任务点时使用。能力包括：自动打开学习通网页与课程、逐页滚动完成 PPT/文档任务点、提取并作答章节测验（单选/多选/判断）、只"暂时保存"不提交、刷新校验答案回显、按目录切换小节。不适用于：视频倍速刷课、代考、绕过验证码/人脸/风控、自动提交试卷（除非用户当次明确授权提交）。
+  超星学习通（chaoxing.com / mooc1.chaoxing.com）课程自动化学习助手。当用户要求"刷课/完成学习任务点/看完PPT/完成章节测验/章节测试/暂时保存/暂存答案/继续学习通课程/考试/测验/交卷/整卷预览/填空题"，或提到学习通、超星、泛雅、入党培训、网课章节任务点时使用。能力包括：自动打开学习通网页与课程、逐页滚动完成 PPT/文档任务点、提取并作答章节测验（单选/多选/判断）、只"暂时保存"不提交、刷新校验答案回显、按目录切换小节；以及正式考试/测验引擎（exam-ans）的单选/多选/UEditor 填空作答、答题卡切题自动保存、整卷预览校验与授权交卷。不适用于：视频倍速刷课、代考、绕过验证码/人脸/风控、自动提交试卷（除非用户当次明确授权提交）。
 ---
 
 # 超星学习通自动学习
@@ -40,8 +40,10 @@ description: >-
 ```
 
 - 课程参数从当前 URL 自动解析：`courseId / clazzid / cpi / chapterId`；不要硬编码。
-- PPT 完成标记在外层 `.ans-attach-ct`：完成后类名含 `ans-job-finished`。
-- 题目容器 `.singleQuesId`，`data` 为 qid；答案写入隐藏域 `#answer<qid>`。
+- PPT 完成标记在外层 `.ans-attach-ct`：完成后类名含 `ans-job-finished`。视频外层为 `.ans-attach-ct.videoContainer`，内层 iframe 类含 `ans-insertvideo-online`（src 多为 `/ananas/modules/video/`）；PPT/文档为 `/ananas/modules/pdf/`。
+- 新版章节目录（2026 实测）：`#coursetree .cells`（章）/ `.ncells`（小节），当前小节为 `<h4 id="cur<knowledgeId>" class="currents">`；旧版 `.posCatalog_level` 仍可能出现，按页面实际探测。
+- 章节测验（work 引擎）题目在 iframe 内，容器 `.singleQuesId`、`data` 为 qid，答案写入隐藏域 `#answer<qid>`。
+- **考试/测验引擎（exam-ans）题目在顶层文档**，答案域为 `answer<qid>`（单选）/`answers<qid>`（多选），填空为 UEditor；保存与交卷机制不同，见第 7 节。
 - 详细选择器、目录结构、保存接口见 [references/page-structure.md](references/page-structure.md)。
 
 ## 3. 标准执行流程
@@ -49,8 +51,8 @@ description: >-
 1. **定位小节**：用左侧目录（AX `find/click` 或 DOM）进入目标小节；记录 `chapterId`。
 2. **盘点任务点**：遍历 `iframe#iframe` 内所有 `.ans-attach-ct`，区分 PPT（含 `iframe.ans-attach-online`）与测验（含 `/modules/work/`），读取每个任务点的完成图标 `title`（"任务点未完成"等）。
 3. **PPT/文档**：按第 4 节滚动完成，逐个确认 `ans-job-finished`。
-4. **测验**：按第 5 节提取题目 → 视觉识别乱码 → 核实答案 → 写入并校验。
-5. **暂时保存**：按第 6 节真实点击"暂时保存"，等待刷新，重新读取全部 `#answer<qid>` 确认回显。
+4. **测验/考试**：章节测验（work）按第 5 节提取题目 → 视觉识别乱码 → 核实答案 → 写入并校验；考试引擎（exam-ans）按第 7 节逐题作答、切题自动保存，默认不交卷。
+5. **保存**：章节测验按第 6 节真实点击"暂时保存"，等待刷新，重新读取全部 `#answer<qid>` 确认回显；考试引擎切题即自动保存，按答题卡 `active` 与回读确认（第 7 节）。
 6. **切换下一小节**：目录点击或"下一节"；每进入新小节重复 2–5。
 7. **汇报**：列出每节 PPT/测验完成情况、保存状态、未提交声明、推断题清单。
 
@@ -111,14 +113,29 @@ ctx.font = '21px font-cxsecret, "Source Han Sans CN", sans-serif';
 
 > 测验只暂存未提交时，外层任务点图标仍可能显示"任务点未完成"，这是正常的；以刷新后答案回显为准，不要因此重复作答或误点提交。
 
-## 7. 章节导航
+## 7. 正式考试 / 测验（exam-ans 引擎）
 
-- 左侧目录在**主文档**（不在 `iframe#iframe`）。折叠的父章节：展开其 `.posCatalog_level`（`display:none` → `block`），小节节点 id 形如 `cur<knowledgeId>`。
+URL 含 `/exam-ans/exam/test/reVersionTestStartNew`、`/exam-ans/mooc2/exam/preview`、`/exam-ans/exam/test/look` 时，是**考试引擎**（页面标题可能叫"考试"，用户澄清它是测验也适用）。它与第 5、6 节的章节测验（work 引擎）不是同一套：题目在**顶层文档**、单选答案域 `answer<qid>`、多选 `answers<qid>`（复数）、填空是 **UEditor 富文本**、选择/切题自动保存、右侧答题卡、单题模式切题是整页导航。
+
+完整 DOM、脚本、故障表与交卷细节见 [references/exam-workflow.md](references/exam-workflow.md)。核心要点：
+
+1. **先提取**：`exam-extract.js` 的 `__cxExamExtract()` 读题（整卷预览页可读全部；单题模式通常只有当前题），`__cxExamCard()` 看答题卡。
+2. **外层循环作答，禁止在一个 evaluate 内跨整页导航**：每题"点答题卡/下一题 → `waitForTimeout(3500~4500)` → 新页面 `__cxExamAnswerCurrent()`"。导航会销毁 JS 上下文，否则报 `invalid_script_result`。
+3. **单选**点 `span.num_option` / `span[class*="choice"]`（选中态加 `check_answer`）；**多选**按 `answers<qid>` 当前值做差量点击（重复点会取消）；**填空**用编辑 iframe 的 `execCommand('insertText')` 写入并同步隐藏 textarea，不能只改 textarea（会被 UEditor 覆盖清空）。
+4. **保存判据**：切走该题后答题卡对应 `li` 出现 `active`；当前题只有 `current` 不代表未保存。整卷预览页的"保存"按钮（`.saveButtonClass`）常被隐藏，预览页适合一次性读题/提交前校验，不保证批量写入已持久化。
+5. **提交边界**：默认只作答、自动保存，**绝不交卷**。仅当用户当次明确授权"提交/交卷"，且整卷无空缺、答题卡无未答后，才在预览页点"交卷"→ 读弹窗确认无"还有 X 题未作答"警告 → 点"确定"，等待跳转 `look` 页出现"交卷成功"。
+6. 答案存疑（同源题库无标准答案、教材口径分歧）必须在汇报中标注备选，提交前请用户复核；考试倒计时、监考/人脸/切屏限制出现时立即停止并告知用户。
+
+脚本：[scripts/exam-extract.js](scripts/exam-extract.js)、[scripts/exam-answer.js](scripts/exam-answer.js)。
+
+## 8. 章节导航
+
+- 左侧目录在**主文档**（不在 `iframe#iframe`）。新版（2026 实测）章节点为 `#coursetree .cells`、小节为 `.ncells`，当前小节标题为 `<h4 id="cur<knowledgeId>" class="currents">`；旧版为 `.posCatalog_level`（折叠时 `display:none` → `block`）。按页面实际版本探测，不要只认一种类名。
 - 优先用 AX `tab.find('小节标题')` + `tab.click(索引)`；DOM `el.click()` 在元素位于视口边缘时可能不跳转，需先 `scrollIntoView`。
 - 每次导航/刷新后 AX 索引失效，重新 `getState()`。
 - 也可用"下一节"按钮（在 cards 文档内），但它可能在 iframe 或结构变化时找不到；目录点击更稳。
 
-## 8. 故障恢复
+## 9. 故障恢复
 
 - **标签丢失/会话失效**：`listTabs` 重新绑定；登录失效请用户接管，不代填凭据。
 - **STALE_ELEMENT / 索引失效**：重新 `getState()` 取新索引，不重试旧索引。
@@ -126,14 +143,20 @@ ctx.font = '21px font-cxsecret, "Source Han Sans CN", sans-serif';
 - **截图超时/CDP 不支持**：改用 canvas 局部渲染或 AX 树读取，不反复重试截图。
 - **EXECUTION_UNCERTAIN / 资源隔离**：停止对该标签的写入与点击，按 browser-operator 技能的恢复流程处理，不盲目重放提交类操作。
 - **视频任务点/时长上限/人脸验证**：停止并告知用户，本技能不做绕过。
+- **考试页 `invalid_script_result` / 页面上下文销毁**：在一个 evaluate 内跨整页导航所致；改为外层循环，点答题卡/下一题后 `waitForTimeout` 再在新页面作答（第 7 节）。
+- **考试填空写入后被清空**：只改了隐藏 textarea；改用 UEditor 编辑 iframe 的 `execCommand('insertText')` 并同步 textarea、派发 input/change/blur（第 7 节）。
+- **考试多选越点越少**：重复点击会取消；按 `answers<qid>` 当前值做差量同步，缺啥点啥、多余的点掉。
 
-## 9. 资源索引
+## 10. 资源索引
 
 - [references/page-structure.md](references/page-structure.md)：iframe 层级、目录 DOM、保存接口与字段、常见选择器。
 - [references/quiz-workflow.md](references/quiz-workflow.md)：题型判定、乱码渲染、多选顺序、答案核实清单与汇报模板。
+- [references/exam-workflow.md](references/exam-workflow.md)：exam-ans 考试引擎 DOM、单选/多选/UEditor 填空、答题卡与切题保存、整卷预览、授权交卷、外层循环与故障表。
 - [scripts/scroll-ppt.js](scripts/scroll-ppt.js)：PPT 逐页滚动模板。
-- [scripts/extract-quiz.js](scripts/extract-quiz.js)：提取题目结构。
-- [scripts/answer-quiz.js](scripts/answer-quiz.js)：按答案映射批量作答并校验。
-- [scripts/save-quiz.js](scripts/save-quiz.js)：定位/点击保存与刷新回显校验。
+- [scripts/extract-quiz.js](scripts/extract-quiz.js)：章节测验（work）提取题目结构。
+- [scripts/answer-quiz.js](scripts/answer-quiz.js)：章节测验按答案映射批量作答并校验。
+- [scripts/save-quiz.js](scripts/save-quiz.js)：章节测验定位/点击保存与刷新回显校验。
+- [scripts/exam-extract.js](scripts/exam-extract.js)：考试/整卷题目、填空与答题卡状态提取。
+- [scripts/exam-answer.js](scripts/exam-answer.js)：考试当前题作答（单选/多选差量/填空）、答题卡跳转、整卷预览与交卷确认。
 
 执行浏览器操作前，先按 browser-operator 技能要求读取其 SKILL.md；本技能只提供学习通业务流程，浏览器底层 API 以该技能为准。
